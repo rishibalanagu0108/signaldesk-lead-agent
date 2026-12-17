@@ -7,6 +7,9 @@ export async function POST(request: Request) {
   if (!process.env.EXA_API_KEY) {
     return Response.json({ error: 'Lead research is not configured.' }, { status: 503 });
   }
+  if (!process.env.GOOGLE_GENERATIVE_AI_API_KEY) {
+    return Response.json({ error: 'The Gemini model is not configured.' }, { status: 503 });
+  }
 
   const verification = await checkBotId();
 

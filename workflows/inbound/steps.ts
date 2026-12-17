@@ -5,6 +5,7 @@ import {
   writeEmail
 } from '@/lib/services';
 import { FormSchema, QualificationSchema } from '@/lib/types';
+import { getExa } from '@/lib/exa';
 
 /**
  * step to qualify the lead
@@ -19,11 +20,27 @@ export const stepQualify = async (data: FormSchema, research: string) => {
 /**
  * step to research the lead
  */
-export const stepResearch = async (data: FormSchema) => {
+export const stepFindSources = async (data: FormSchema) => {
+  'use step';
+
+  const domain = data.email.slice(data.email.lastIndexOf('@') + 1);
+  const query = [data.company?.trim(), domain].filter(Boolean).join(' ');
+  const { results } = await getExa().searchAndContents(query, {
+    numResults: 2,
+    highlights: true
+  });
+
+  return results.map(({ title, url, highlights }) => ({ title, url, highlights }));
+};
+
+export const stepResearch = async (
+  data: FormSchema,
+  sources: Awaited<ReturnType<typeof stepFindSources>>
+) => {
   'use step';
 
   const { text: research } = await researchAgent.generate({
-    prompt: `Research the lead: ${JSON.stringify(data)}`
+    prompt: `Research the lead: ${JSON.stringify(data)}\nExa sources: ${JSON.stringify(sources)}`
   });
 
   return research;

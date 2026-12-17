@@ -1,5 +1,6 @@
 import { FormSchema } from '@/lib/types';
 import {
+  stepFindSources,
   stepHumanFeedback,
   stepQualify,
   stepResearch,
@@ -20,7 +21,8 @@ import {
 export const workflowInbound = async (data: FormSchema) => {
   'use workflow';
 
-  const research = await stepResearch(data);
+  const sources = await stepFindSources(data);
+  const research = await stepResearch(data, sources);
   const qualification = await stepQualify(data, research);
 
   if (
