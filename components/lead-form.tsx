@@ -40,7 +40,10 @@ export function LeadForm() {
       toast.success('Form submitted successfully');
       form.reset();
     } else {
-      toast.error('Form submission failed');
+      const result = await response.json().catch(() => null);
+      toast.error(response.status === 503 && result?.error
+        ? result.error
+        : 'Form submission failed');
     }
   }
 

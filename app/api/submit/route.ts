@@ -4,6 +4,10 @@ import { start } from 'workflow/api';
 import { workflowInbound } from '@/workflows/inbound';
 
 export async function POST(request: Request) {
+  if (!process.env.EXA_API_KEY) {
+    return Response.json({ error: 'Lead research is not configured.' }, { status: 503 });
+  }
+
   const verification = await checkBotId();
 
   if (verification.isBot) {
