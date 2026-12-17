@@ -14,6 +14,7 @@ export const stepQualify = async (data: FormSchema, research: string) => {
   'use step';
 
   const qualification = await qualify(data, research);
+  console.info('[SignalDesk] stepQualify completed with Gemini:', qualification.category);
   return qualification;
 };
 
@@ -30,6 +31,7 @@ export const stepFindSources = async (data: FormSchema) => {
     highlights: true
   });
 
+  console.info('[SignalDesk] stepFindSources completed with Exa:', results.length, 'sources');
   return results.map(({ title, url, highlights }) => ({ title, url, highlights }));
 };
 
@@ -43,6 +45,7 @@ export const stepResearch = async (
     prompt: `Research the lead: ${JSON.stringify(data)}\nExa sources: ${JSON.stringify(sources)}`
   });
 
+  console.info('[SignalDesk] stepResearch completed with Gemini:', research.length, 'characters');
   return research;
 };
 
@@ -56,6 +59,7 @@ export const stepWriteEmail = async (
   'use step';
 
   const email = await writeEmail(research, qualification);
+  console.info('[SignalDesk] stepWriteEmail completed with Gemini:', email.length, 'characters');
   return email;
 };
 
