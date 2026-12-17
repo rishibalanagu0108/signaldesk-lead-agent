@@ -32,7 +32,11 @@ export const stepFindSources = async (data: FormSchema) => {
   });
 
   console.info('[SignalDesk] stepFindSources completed with Exa:', results.length, 'sources');
-  return results.map(({ title, url, highlights }) => ({ title, url, highlights }));
+  return results.map(({ title, url, highlights }) => ({
+    title: title ?? url,
+    url,
+    highlights: highlights ?? []
+  }));
 };
 
 export const stepResearch = async (

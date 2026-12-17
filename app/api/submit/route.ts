@@ -2,6 +2,7 @@ import { formSchema } from '@/lib/types';
 import { checkBotId } from 'botid/server';
 import { start } from 'workflow/api';
 import { workflowInbound } from '@/workflows/inbound';
+import { createHash, randomBytes } from 'node:crypto';
 
 export async function POST(request: Request) {
   if (!process.env.EXA_API_KEY) {
@@ -24,10 +25,12 @@ export async function POST(request: Request) {
     return Response.json({ error: parsedBody.error.message }, { status: 400 });
   }
 
-  await start(workflowInbound, [parsedBody.data]);
+  const resultToken = randomBytes(32).toString('base64url');
+  const resultTokenHash = createHash('sha256').update(resultToken).digest('hex');
+  const run = await start(workflowInbound, [parsedBody.data, resultTokenHash]);
 
   return Response.json(
-    { message: 'Form submitted successfully' },
-    { status: 200 }
+    { message: 'Form submitted successfully', runId: run.runId, resultToken },
+    { status: 200, headers: { 'Cache-Control': 'no-store' } }
   );
 }

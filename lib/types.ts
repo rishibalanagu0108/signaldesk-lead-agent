@@ -42,3 +42,12 @@ export const qualificationSchema = z.object({
 });
 
 export type QualificationSchema = z.infer<typeof qualificationSchema>;
+
+export type LeadResearchResult = {
+  sources: { title: string; url: string; highlights: string[] }[];
+  research: string;
+  qualification: QualificationSchema;
+  emailDraft: string | null;
+};
+
+export type LeadWorkflowResult = LeadResearchResult & { resultTokenHash: string };

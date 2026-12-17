@@ -3,6 +3,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Controller, useForm } from 'react-hook-form';
 import { z } from 'zod';
+import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import {
   Field,
@@ -15,10 +16,68 @@ import {
 } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
-import { formSchema } from '@/lib/types';
+import { formSchema, type LeadResearchResult } from '@/lib/types';
+import { LeadResults } from '@/components/lead-results';
 import { toast } from 'sonner';
 
 export function LeadForm() {
+  const [run, setRun] = useState<{ runId: string; resultToken: string } | null>(null);
+  const [pending, setPending] = useState(false);
+  const [result, setResult] = useState<LeadResearchResult | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [canRetry, setCanRetry] = useState(false);
+
+  useEffect(() => {
+    if (!run || !pending) return;
+    const controller = new AbortController();
+    const deadline = Date.now() + 180_000;
+    let timer: ReturnType<typeof setTimeout>;
+
+    function stop(message: string, retry: boolean) {
+      setError(message);
+      setCanRetry(retry);
+      setPending(false);
+    }
+
+    async function poll() {
+      try {
+        const response = await fetch(`/api/results/${run!.runId}`, {
+          headers: { Authorization: `Bearer ${run!.resultToken}` },
+          cache: 'no-store',
+          signal: controller.signal
+        });
+        if (controller.signal.aborted) return;
+        if (!response.ok) {
+          if (response.status === 404) return stop('These research results are unavailable.', false);
+          throw new Error('Status request failed');
+        }
+        const data = await response.json();
+        if (data.status === 'completed') {
+          setResult(data.result);
+          setError(null);
+          setPending(false);
+          return;
+        }
+        if (data.status === 'failed' || data.status === 'cancelled') {
+          return stop('The research workflow ended before it could produce results. You can submit again.', false);
+        }
+      } catch {
+        if (controller.signal.aborted) return;
+      }
+      if (controller.signal.aborted) return;
+      if (Date.now() >= deadline) {
+        return stop('The results are taking longer than expected. Check again to resume waiting.', true);
+      }
+      timer = setTimeout(poll, 2500);
+    }
+
+    void poll();
+    return () => {
+      controller.abort();
+      clearTimeout(timer);
+    };
+  }, [run, pending]);
+
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
     defaultValues: {
@@ -31,24 +90,33 @@ export function LeadForm() {
   });
 
   async function onSubmit(data: z.infer<typeof formSchema>) {
-    const response = await fetch('/api/submit', {
-      method: 'POST',
-      body: JSON.stringify(data)
-    });
-
-    if (response.ok) {
-      toast.success('Form submitted successfully');
-      form.reset();
-    } else {
-      const result = await response.json().catch(() => null);
-      toast.error(response.status === 503 && result?.error
-        ? result.error
-        : 'Form submission failed');
+    try {
+      const response = await fetch('/api/submit', {
+        method: 'POST',
+        body: JSON.stringify(data)
+      });
+      const submission = await response.json().catch(() => null);
+      if (!response.ok) {
+        toast.error(response.status === 503 && submission?.error
+          ? submission.error
+          : 'Form submission failed');
+        return;
+      }
+      setResult(null);
+      setError(null);
+      setCanRetry(false);
+      setRun({ runId: submission.runId, resultToken: submission.resultToken });
+      setPending(true);
+      toast.success('Lead submitted. Research started.');
+    } catch {
+      toast.error('Form submission failed. Please try again.');
     }
   }
 
   return (
-    <div className="mx-auto max-w-xl p-6">
+    <div className="grid gap-8 lg:grid-cols-[minmax(0,420px)_minmax(0,1fr)] lg:items-start">
+      <div className="rounded-xl border bg-card p-5 sm:p-6">
+        <h2 className="mb-5 text-lg font-semibold">New lead</h2>
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
         <FieldSet>
           <FieldLegend>Contact Information</FieldLegend>
@@ -187,14 +255,20 @@ export function LeadForm() {
         </FieldSet>
 
         <div className="flex gap-3">
-          <Button type="button" variant="outline" onClick={() => form.reset()}>
+          <Button type="button" variant="outline" onClick={() => form.reset()} disabled={pending}>
             Reset
           </Button>
-          <Button type="submit" disabled={form.formState.isSubmitting}>
-            {form.formState.isSubmitting ? 'Submitting...' : 'Submit'}
+          <Button type="submit" disabled={form.formState.isSubmitting || pending}>
+            {form.formState.isSubmitting ? 'Submitting...' : pending ? 'Researching…' : 'Research lead'}
           </Button>
         </div>
       </form>
+      </div>
+      <LeadResults result={result} pending={pending} error={error} retry={canRetry ? () => {
+        setError(null);
+        setCanRetry(false);
+        setPending(true);
+      } : undefined} />
     </div>
   );
 }

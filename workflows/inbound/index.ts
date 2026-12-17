@@ -1,4 +1,4 @@
-import { FormSchema } from '@/lib/types';
+import type { FormSchema, LeadWorkflowResult } from '@/lib/types';
 import {
   stepFindSources,
   stepHumanFeedback,
@@ -18,20 +18,24 @@ import {
  * - if the lead is not qualified or follow up:
  *   - take other actions here based on other qualification categories
  */
-export const workflowInbound = async (data: FormSchema) => {
+export const workflowInbound = async (
+  data: FormSchema,
+  resultTokenHash: string
+): Promise<LeadWorkflowResult> => {
   'use workflow';
 
   const sources = await stepFindSources(data);
   const research = await stepResearch(data, sources);
   const qualification = await stepQualify(data, research);
+  let emailDraft: string | null = null;
 
   if (
     qualification.category === 'QUALIFIED' ||
     qualification.category === 'FOLLOW_UP'
   ) {
-    const email = await stepWriteEmail(research, qualification);
-    await stepHumanFeedback(research, email, qualification);
+    emailDraft = await stepWriteEmail(research, qualification);
+    await stepHumanFeedback(research, emailDraft, qualification);
   }
 
-  // take other actions here based on other qualification categories
+  return { sources, research, qualification, emailDraft, resultTokenHash };
 };
